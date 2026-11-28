@@ -41,7 +41,7 @@ yarn-error.log*
 next-env.d.ts
 
 # your own game files / BIOS dumps — never commit these
-/games/*
+# /games/*
 !/games/README.md
 /bios/*
 !/bios/README.md
