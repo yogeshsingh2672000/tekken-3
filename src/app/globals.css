@@ -55,3 +55,14 @@ code {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+/* Touch player (phones & tablets): pin the page so nothing scrolls, zooms or bounces. */
+html.touch-play,
+html.touch-play body {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  background: #000;
+}

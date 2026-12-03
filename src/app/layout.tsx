@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -15,6 +15,14 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "PS1 Arcade",
   description: "Play your own PlayStation games locally in the browser.",
+  applicationName: "PS1 Arcade",
+  // "Add to Home Screen" on iPhone/iPad opens without Safari's address bar.
+  appleWebApp: { capable: true, title: "PS1 Arcade", statusBarStyle: "black-translucent" },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0b0d12",
+  colorScheme: "dark",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

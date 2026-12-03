@@ -170,3 +170,51 @@
 .dotWarn {
   background: var(--warn);
 }
+
+/* Phone & tablet access */
+.phone {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 20px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.phoneText {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.phoneText .sectionTitle {
+  margin-bottom: 4px;
+}
+
+.phoneText .muted {
+  line-height: 1.6;
+}
+
+.qr {
+  flex: none;
+  width: 168px;
+  height: 168px;
+  padding: 6px;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.qr svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@media (max-width: 560px) {
+  .phone {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

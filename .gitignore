@@ -45,3 +45,6 @@ next-env.d.ts
 !/games/README.md
 /bios/*
 !/bios/README.md
+
+# phone & tablet mode PIN (scripts/mobile.mjs)
+/.mobile-pin

@@ -4,17 +4,21 @@
   "private": true,
   "scripts": {
     "dev": "next dev -H 127.0.0.1",
+    "dev:mobile": "node scripts/mobile.mjs",
     "build": "next build",
     "start": "next start -H 127.0.0.1",
+    "mobile": "next build && node scripts/mobile.mjs --prod",
     "lint": "eslint"
   },
   "dependencies": {
     "next": "16.4.6",
+    "qrcode": "^1.5.4",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },
   "devDependencies": {
     "@types/node": "^20",
+    "@types/qrcode": "^1.5.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",

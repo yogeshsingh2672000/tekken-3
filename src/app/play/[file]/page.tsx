@@ -1,16 +1,24 @@
+import type { Viewport } from "next";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import Emulator from "@/components/Emulator";
+import GamePlayer from "@/components/player/GamePlayer";
 import { findBios, gameExists, safeDecode, titleFromFile } from "@/lib/library";
 import styles from "./play.module.css";
 
+// Game screen: fill the whole display (including under the notch) and never pinch-zoom.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+  viewportFit: "cover",
+};
+
 export default function PlayPage({ params }: PageProps<"/play/[file]">) {
   return (
-    <main className={styles.main}>
-      <Suspense fallback={<p className={styles.muted}>Loading…</p>}>
-        <Player params={params} />
-      </Suspense>
-    </main>
+    <Suspense fallback={<p className={styles.loading}>Loading…</p>}>
+      <Player params={params} />
+    </Suspense>
   );
 }
 
@@ -19,28 +27,11 @@ async function Player({ params }: { params: Promise<{ file: string }> }) {
   if (!(await gameExists(file))) notFound();
 
   const bios = await findBios();
-  const title = titleFromFile(file);
-
   return (
-    <>
-      <header className={styles.bar}>
-        {/* Plain <a> on purpose: a full reload shuts the emulator (and its audio) down cleanly. */}
-        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-        <a className={styles.back} href="/">
-          ← Library
-        </a>
-        <h1 className={styles.title}>{title}</h1>
-        <p className={styles.hint}>
-          Press <strong>Start Game</strong>, then the 🎮 icon in the toolbar to see or change keys.
-          Gamepads work too.
-        </p>
-      </header>
-
-      <Emulator
-        gameUrl={`/rom/${encodeURIComponent(file)}`}
-        gameName={title}
-        biosUrl={bios ? `/bios/${encodeURIComponent(bios)}` : null}
-      />
-    </>
+    <GamePlayer
+      title={titleFromFile(file)}
+      gameUrl={`/rom/${encodeURIComponent(file)}`}
+      biosUrl={bios ? `/bios/${encodeURIComponent(bios)}` : null}
+    />
   );
 }

@@ -1,5 +1,7 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
+import QRCode from "qrcode";
+import { mobilePin, phoneUrls } from "@/lib/access";
 import { findBios, formatSize, GAMES_DIR, BIOS_DIR, listGames } from "@/lib/library";
 import styles from "./page.module.css";
 
@@ -18,7 +20,63 @@ export default function Home() {
       <Suspense fallback={<p className={styles.muted}>Scanning your games folder…</p>}>
         <Library />
       </Suspense>
+
+      <Suspense fallback={null}>
+        <PhoneAccess />
+      </Suspense>
     </main>
+  );
+}
+
+/** How to open the app on a phone or tablet: a QR code in phone mode, otherwise the command to start it. */
+async function PhoneAccess() {
+  await connection(); // phone-mode details only exist at runtime
+  const pin = mobilePin();
+  const urls = phoneUrls();
+
+  if (!pin || urls.length === 0) {
+    return (
+      <section className={styles.phone} aria-labelledby="phone-heading">
+        <div className={styles.phoneText}>
+          <h2 id="phone-heading" className={styles.sectionTitle}>
+            Play on a phone or tablet
+          </h2>
+          <p className={styles.muted}>
+            Stop the server and start it with <code>npm run dev:mobile</code> (or <code>npm run mobile</code> for the
+            faster production build). A QR code will appear here for your phone to scan. Phone and PC must be on the
+            same Wi-Fi.
+          </p>
+        </div>
+      </section>
+    );
+  }
+
+  const link = `${urls[0]}/unlock/verify?pin=${pin}`;
+  const svg = await QRCode.toString(link, {
+    type: "svg",
+    margin: 1,
+    errorCorrectionLevel: "M",
+    color: { dark: "#0b0d12", light: "#ffffff" },
+  });
+
+  return (
+    <section className={styles.phone} aria-labelledby="phone-heading">
+      {/* Generated locally by the qrcode package from our own URL. */}
+      <div className={styles.qr} role="img" aria-label="QR code to open PS1 Arcade on a phone" dangerouslySetInnerHTML={{ __html: svg }} />
+      <div className={styles.phoneText}>
+        <h2 id="phone-heading" className={styles.sectionTitle}>
+          Play on a phone or tablet
+        </h2>
+        <ol className={styles.steps}>
+          <li>Connect the phone or tablet to the same Wi-Fi as this PC.</li>
+          <li>Scan the QR code with its camera — it logs in automatically.</li>
+          <li>
+            Or open <code>{urls[0]}</code> and enter PIN <code>{pin}</code>.
+          </li>
+          <li>Turn it sideways and tap a game. Tip: “Add to Home Screen” gives a true full-screen app.</li>
+        </ol>
+      </div>
+    </section>
   );
 }
 
