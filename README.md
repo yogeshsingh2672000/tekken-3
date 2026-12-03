@@ -39,18 +39,29 @@ npm run mobile       # production build (smoother on phones)
 - Android phones and tablets, iPad: tapping **Tap to play** goes full screen. Android also locks to landscape.
 - iPhone: Safari can't make a web page fully full screen. Tap Share → **Add to Home Screen**, then open PS1 Arcade from the home screen. It opens without Safari's address bar. The first time, you enter the PIN again, because home-screen apps on iPhone keep separate cookies.
 
-**On-screen controls** (see-through, so the game shows behind them):
+**On-screen controls** (see-through, so the game shows behind them). They are built so every button combination works with just two thumbs: the left thumb steers, the right thumb plays any combination of buttons.
+
+```
+ Right thumb: the 2×2 "Fighting" pad        corner          -> one button
+   ┌────┬────┐                              between two     -> both together
+   │ □  │ △  │                              centre          -> all four
+   ├────┼────┤
+   │ ✕  │ ○  │   [□+○] [△+✕]  <- shortcut buttons (the two diagonal pairs)
+   └────┴────┘
+```
 
 | Control | What it does |
 | --- | --- |
-| D-pad (left) | 8 directions, including diagonals; keep your thumb on it and roll it around |
-| △ ○ ✕ □ (right) | Face buttons. Slide your thumb from one to another without lifting |
-| □+✕ and △+○ | Press two buttons at once with one tap |
+| D-pad (left) | 8 directions with extra-wide diagonals. The whole left side steers it, out to the screen edge, so your thumb can't miss |
+| 2×2 pad (right) | Corner = one button; on a **+** between two buttons = both; centre = all four. Roll your thumb across for quick sequences |
+| Shortcut buttons | Default □+○ and △+✕ (the pairs the pad can't reach). Change each to any combination, even 3 or 4 buttons, in the pause menu |
 | L1 L2 / R1 R2 | Shoulder buttons along the top |
 | SELECT / START | Bottom corners |
-| ❚❚ (bottom left) | Pause menu: resume, quick save/load, full screen, exit |
+| ❚❚ (bottom left) | Pause menu: resume, quick save/load, full screen, exit, control settings |
 
-Several fingers work at once. In the pause menu you can change the button size (small/medium/large), make the buttons more or less see-through, swap sides (left-handed), turn off the combo buttons, turn vibration on or off (Android), or hide the controls if a Bluetooth controller is paired to the device. These settings are remembered on each device. Tap the game picture itself for the emulator's own toolbar (more settings, FPS counter).
+Everything a combo needs reaches the game in the same frame, and nothing adds delay. Shortcuts never play moves for you: they only press buttons together while you hold them, so timing stays in your hands. A thumb that starts on the pad stays on the pad even if it drifts, so it never presses R1 or START by accident.
+
+In the pause menu you can switch between **Fighting 2×2** and **Classic ◇** buttons and set the **combo zone** (how wide the "press both" strips are: narrow, normal or wide). You can also edit the shortcuts, change the button size, make the buttons more or less see-through, swap sides (left-handed), turn vibration on or off (Android) or hide the controls if a Bluetooth controller is paired. These settings are remembered on each device. Tap the game picture itself for the emulator's own toolbar (more settings, FPS counter).
 
 **If the phone can't connect:**
 

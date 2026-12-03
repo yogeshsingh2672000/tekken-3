@@ -1,11 +1,15 @@
 import { PS } from "./emulator";
-import type { ButtonSpec, TouchLayout } from "./touchLayout";
+import type { ButtonSpec, Rect, TouchLayout } from "./touchLayout";
 
 // Turns finger positions into emulator button presses.
 // - Any number of fingers at once (multi-touch).
-// - A finger that starts on the D-pad stays the D-pad (8 directions, small dead zone),
-//   even if it drifts off it.
+// - A finger that starts in the D-pad area stays the D-pad (8 directions, small dead zone,
+//   slightly wider diagonals), even if it drifts away.
+// - A finger that starts on the 2×2 action pad stays on the pad: its position picks one
+//   button, two neighbouring buttons (between them) or all four (centre) - so one thumb can
+//   play any combination, and rolling the thumb across the pad works like on an arcade stick.
 // - Any other finger presses whatever button it is over and can slide between buttons.
+// - Inputs pressed together go out in the same call, so the game sees them in the same frame.
 // - The same input pressed by two fingers is only released when both let go.
 
 type Hooks = {
@@ -13,20 +17,10 @@ type Hooks = {
   buzz(): void; // haptic tick when a new button goes down
 };
 
-type Finger = { dpad: boolean; ids: Set<string>; inputs: Set<number> };
+type Finger = { kind: "dpad" | "pad" | "buttons"; ids: Set<string>; inputs: Set<number> };
 
 const DIRS: Record<string, number> = { up: PS.up, down: PS.down, left: PS.left, right: PS.right };
-// 8 sectors of 45°, starting at "right" and going clockwise (screen y points down).
-const SECTORS: string[][] = [
-  ["right"],
-  ["down", "right"],
-  ["down"],
-  ["down", "left"],
-  ["left"],
-  ["up", "left"],
-  ["up"],
-  ["up", "right"],
-];
+const inRect = (r: Rect, x: number, y: number) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
 
 export class TouchInput {
   private layout: TouchLayout | null = null;
@@ -52,19 +46,21 @@ export class TouchInput {
     this.haptics = on;
   }
 
-  private show(id: string, on: boolean) {
-    this.elements.get(id)?.toggleAttribute("data-on", on);
-  }
-
   setLayout(layout: TouchLayout) {
     this.releaseAll();
     this.layout = layout;
   }
 
   down(pointerId: number, x: number, y: number) {
-    if (!this.layout) return;
-    const { cx, cy, r } = this.layout.dpad;
-    const finger: Finger = { dpad: Math.hypot(x - cx, y - cy) <= r * 1.15, ids: new Set(), inputs: new Set() };
+    const L = this.layout;
+    if (!L) return;
+    let kind: Finger["kind"] = "buttons";
+    if (!this.buttonAt(x, y)) {
+      const { cx, cy, r } = L.dpad;
+      if (L.pad && this.nearPad(x, y, 1.12)) kind = "pad";
+      else if (inRect(L.dpadArea, x, y) || Math.hypot(x - cx, y - cy) <= r * 1.15) kind = "dpad";
+    }
+    const finger: Finger = { kind, ids: new Set(), inputs: new Set() };
     this.fingers.set(pointerId, finger);
     this.track(finger, x, y);
   }
@@ -88,28 +84,64 @@ export class TouchInput {
   private track(finger: Finger, x: number, y: number) {
     const ids = new Set<string>();
     const inputs = new Set<number>();
-    if (finger.dpad && this.layout) {
+    if (finger.kind === "dpad") {
       for (const dir of this.dpadDirections(x, y)) {
         ids.add(`dpad-${dir}`);
         inputs.add(DIRS[dir]);
       }
+    } else if (finger.kind === "pad") {
+      this.padZone(x, y, ids, inputs);
     } else {
       const button = this.buttonAt(x, y);
       if (button) {
         ids.add(button.id);
         button.inputs.forEach((i) => inputs.add(i));
+      } else if (this.layout?.pad && this.nearPad(x, y, 1)) {
+        this.padZone(x, y, ids, inputs); // slid from a shortcut onto the pad
       }
     }
     this.apply(finger, ids, inputs);
   }
 
+  /** 8 directions. Diagonals get 50° each and straight directions 40°: fighting games lean on diagonals. */
   private dpadDirections(x: number, y: number): string[] {
     const { cx, cy, r } = this.layout!.dpad;
     const dx = x - cx;
     const dy = y - cy;
     if (Math.hypot(dx, dy) < r * 0.2) return [];
-    const sector = ((Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) % 8) + 8) % 8;
-    return SECTORS[sector];
+    const deg = ((Math.atan2(dy, dx) * 180) / Math.PI + 360) % 360; // 0 = right, 90 = down (screen y)
+    const near = (c: number) => Math.abs(((deg - c + 540) % 360) - 180) <= 20;
+    if (near(0)) return ["right"];
+    if (near(90)) return ["down"];
+    if (near(180)) return ["left"];
+    if (near(270)) return ["up"];
+    if (deg < 90) return ["down", "right"];
+    if (deg < 180) return ["down", "left"];
+    if (deg < 270) return ["up", "left"];
+    return ["up", "right"];
+  }
+
+  private nearPad(x: number, y: number, factor: number): boolean {
+    const p = this.layout?.pad;
+    if (!p) return false;
+    const half = (p.size / 2) * factor;
+    return Math.abs(x - p.cx) <= half && Math.abs(y - p.cy) <= half;
+  }
+
+  /** Which pad buttons a point presses: one (corner), two (between neighbours) or four (centre). */
+  private padZone(x: number, y: number, ids: Set<string>, inputs: Set<number>) {
+    const p = this.layout!.pad!;
+    const half = p.size / 2;
+    const nx = (x - p.cx) / half;
+    const ny = (y - p.cy) / half;
+    const cols = nx < -p.seam ? ["l"] : nx > p.seam ? ["r"] : ["l", "r"];
+    const rows = ny < -p.seam ? ["t"] : ny > p.seam ? ["b"] : ["t", "b"];
+    for (const cell of p.cells) {
+      if (cols.includes(cell.col) && rows.includes(cell.row)) {
+        ids.add(cell.id);
+        inputs.add(cell.input);
+      }
+    }
   }
 
   /** The closest button whose (slightly enlarged) touch area contains the point. */
@@ -137,6 +169,10 @@ export class TouchInput {
       }
     }
     return best;
+  }
+
+  private show(id: string, on: boolean) {
+    this.elements.get(id)?.toggleAttribute("data-on", on);
   }
 
   private apply(finger: Finger, ids: Set<string>, inputs: Set<number>) {

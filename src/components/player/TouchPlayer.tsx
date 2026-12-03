@@ -18,9 +18,11 @@ import { canUseThreads, clickEmulatorStart, emulator, loadEmulator } from "./emu
 import TouchControls from "./TouchControls";
 import TouchMenu from "./TouchMenu";
 import { computeTouchLayout } from "./touchLayout";
-import { useTouchSettings } from "./touchSettings";
+import { shortcutsFor, useTouchSettings } from "./touchSettings";
 import type { PlayerProps } from "./types";
 import styles from "./TouchPlayer.module.css";
+
+const TIP_KEY = "ps1arcade.tip.chord-pad.v1";
 
 const readViewport = () => ({
   width: window.innerWidth,
@@ -49,11 +51,44 @@ export default function TouchPlayer({ title, gameUrl, biosUrl }: PlayerProps) {
   }));
 
   const portrait = viewport.height > viewport.width;
-  const { size, leftHanded, combos } = settings;
+  const { size, leftHanded, combos, buttonStyle, chordZone } = settings;
+  const shortcutsKey = JSON.stringify(shortcutsFor(settings));
   const layout = useMemo(
-    () => computeTouchLayout(viewport.width, viewport.height, viewport.insets, { size, leftHanded, combos }),
-    [viewport, size, leftHanded, combos],
+    () =>
+      computeTouchLayout(viewport.width, viewport.height, viewport.insets, {
+        size,
+        leftHanded,
+        combos,
+        buttonStyle,
+        chordZone,
+        shortcuts: JSON.parse(shortcutsKey),
+      }),
+    [viewport, size, leftHanded, combos, buttonStyle, chordZone, shortcutsKey],
   );
+
+  // One-time tip explaining the 2×2 pad, shown a moment after the first game starts.
+  const [tip, setTip] = useState(false);
+  useEffect(() => {
+    if (!started || buttonStyle !== "fighting") return;
+    try {
+      if (window.localStorage.getItem(TIP_KEY)) return;
+    } catch {
+      /* storage unavailable: show it anyway */
+    }
+    const show = window.setTimeout(() => {
+      setTip(true);
+      try {
+        window.localStorage.setItem(TIP_KEY, "1");
+      } catch {
+        /* ignore */
+      }
+    }, 600);
+    const hide = window.setTimeout(() => setTip(false), 7500);
+    return () => {
+      window.clearTimeout(show);
+      window.clearTimeout(hide);
+    };
+  }, [started, buttonStyle]);
 
   // Lock the page: no scrolling, zooming, text selection or long-press menus while playing.
   useEffect(() => {
@@ -168,6 +203,12 @@ export default function TouchPlayer({ title, gameUrl, biosUrl }: PlayerProps) {
       </div>
 
       <TouchControls layout={layout} settings={settings} active={controlsActive} onMenu={() => setMenuOpen(true)} />
+
+      {tip && !menuOpen && !portrait && (
+        <p className={styles.tipToast} role="status" onClick={() => setTip(false)}>
+          Touch <strong>between</strong> two buttons to press both · the <strong>centre</strong> presses all four
+        </p>
+      )}
 
       {!requested && !portrait && (
         <div className={styles.overlay}>

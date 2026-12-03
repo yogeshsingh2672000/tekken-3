@@ -155,3 +155,29 @@
   font-size: 15px;
   color: var(--muted);
 }
+
+/* One-time tip about the 2×2 pad */
+.tipToast {
+  position: absolute;
+  z-index: 15;
+  top: max(10px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(520px, 60vw);
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: center;
+  color: #fff;
+  background: rgb(11 13 18 / 0.85);
+  border: 1px solid rgb(255 255 255 / 0.25);
+  animation: tipIn 0.25s ease-out;
+}
+
+@keyframes tipIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+  }
+}

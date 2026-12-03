@@ -50,6 +50,33 @@
   border-radius: 50%;
 }
 
+/* 2×2 action pad cells */
+.cell {
+  border-radius: 24%;
+}
+
+.cell .glyph {
+  width: 1.3em;
+  height: 1.3em;
+}
+
+.seamMark {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 0.8em;
+  font-weight: 800;
+  line-height: 1;
+  color: rgb(255 255 255 / 0.9);
+  background: rgb(0 0 0 / 0.35);
+  border: 1px solid rgb(255 255 255 / 0.45);
+  opacity: var(--ctl-opacity, 0.8);
+  text-shadow: 0 0 2px rgb(0 0 0 / 0.9);
+}
+
 .pill {
   border-radius: 999px;
 }

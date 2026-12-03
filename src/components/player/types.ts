@@ -3,3 +3,6 @@ export type PlayerProps = {
   gameUrl: string;
   biosUrl: string | null;
 };
+
+/** The four PlayStation action buttons. */
+export type Glyph = "triangle" | "circle" | "cross" | "square";

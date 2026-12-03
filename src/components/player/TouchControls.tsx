@@ -5,7 +5,7 @@ import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
 import { vibrate } from "./device";
 import { emulator } from "./emulator";
 import { TouchInput } from "./inputEngine";
-import type { Glyph, Rect, TouchLayout } from "./touchLayout";
+import type { ButtonSpec, Glyph, Rect, TouchLayout } from "./touchLayout";
 import type { TouchSettings } from "./touchSettings";
 import styles from "./TouchControls.module.css";
 
@@ -117,13 +117,36 @@ export default function TouchControls({ layout, settings, active, onMenu }: Prop
         <path className={styles.dpadArrow} d="M50 12 L57 22 H43 Z M50 88 L57 78 H43 Z M12 50 L22 43 V57 Z M88 50 L78 43 V57 Z" />
       </svg>
 
+      {layout.pad && (
+        <>
+          {layout.pad.cells.map((c) => (
+            <span
+              key={c.id}
+              data-id={c.id}
+              ref={register(c.id)}
+              className={`${styles.button} ${styles.cell}`}
+              style={{ ...box(c.rect), fontSize: Math.round(c.rect.h * 0.42) }}
+              aria-hidden="true"
+            >
+              <GlyphIcon glyph={c.glyph} />
+            </span>
+          ))}
+          {/* "+" marks: touch between two buttons to press both, the centre presses all four */}
+          {seamMarks(layout).map((m, i) => (
+            <span key={i} className={styles.seamMark} style={box(m)} aria-hidden="true">
+              +
+            </span>
+          ))}
+        </>
+      )}
+
       {layout.buttons.map((b) => (
         <span
           key={b.id}
           data-id={b.id}
           ref={register(b.id)}
           className={`${styles.button} ${b.shape === "circle" ? styles.round : styles.pill} ${styles[b.variant]}`}
-          style={{ ...box(b.rect), fontSize: Math.round(b.rect.h * (b.shape === "circle" ? 0.5 : 0.4)) }}
+          style={{ ...box(b.rect), fontSize: buttonFontSize(b) }}
           aria-hidden="true"
         >
           {b.glyphs
@@ -140,6 +163,29 @@ export default function TouchControls({ layout, settings, active, onMenu }: Prop
       {menuButton}
     </div>
   );
+}
+
+/** Text size for a button; shortcut pills with 3-4 symbols shrink them to fit. */
+function buttonFontSize(b: ButtonSpec): number {
+  if (b.shape === "circle") return Math.round(b.rect.h * 0.5);
+  const n = b.glyphs?.length ?? 0;
+  return Math.round(b.rect.h * 0.4 * (n > 2 ? 2.2 / n : 1));
+}
+
+/** Small "+" marks on the 2×2 pad: on each seam between two buttons, and in the centre. */
+function seamMarks(layout: TouchLayout): Rect[] {
+  const p = layout.pad;
+  if (!p) return [];
+  const s = Math.max(14, layout.unit * 0.34);
+  const q = p.size / 4; // centre of each row / column
+  const at = (x: number, y: number): Rect => ({ x: x - s / 2, y: y - s / 2, w: s, h: s });
+  return [
+    at(p.cx, p.cy - q), // □ + △
+    at(p.cx, p.cy + q), // ✕ + ○
+    at(p.cx - q, p.cy), // □ + ✕
+    at(p.cx + q, p.cy), // △ + ○
+    at(p.cx, p.cy), // all four
+  ];
 }
 
 function GlyphIcon({ glyph }: { glyph: Glyph }) {

@@ -1,13 +1,13 @@
-import { PS } from "./emulator";
-import type { ControlSize } from "./touchSettings";
+import { GLYPH_INPUT, PS } from "./emulator";
+import type { ButtonStyle, ChordZone, ControlSize } from "./touchSettings";
+import type { Glyph } from "./types";
 
 // Landscape layout for phones and tablets: the game picture is as large as the screen allows,
 // and see-through controls float over it along the left and right edges.
 
+export type { Glyph };
 export type Rect = { x: number; y: number; w: number; h: number };
 export type Insets = { top: number; right: number; bottom: number; left: number };
-
-export type Glyph = "triangle" | "circle" | "cross" | "square";
 
 export type ButtonSpec = {
   id: string;
@@ -20,24 +20,48 @@ export type ButtonSpec = {
   variant: "face" | "shoulder" | "combo" | "system";
 };
 
+/**
+ * 2×2 action pad for two-thumb fighting play:
+ *   □ △      corner          -> that button
+ *   ✕ ○      between two     -> both
+ *            centre          -> all four
+ */
+export type ChordPad = {
+  cx: number;
+  cy: number;
+  size: number;
+  /** half-width of the "press both" strips, as a fraction of half the pad size */
+  seam: number;
+  cells: { id: string; glyph: Glyph; input: number; rect: Rect; row: "t" | "b"; col: "l" | "r" }[];
+};
+
 export type TouchLayout = {
   game: Rect;
-  surfaces: [Rect, Rect]; // touch areas left and right of the game
+  surfaces: [Rect, Rect]; // touch areas along the left and right edges
   dpad: { cx: number; cy: number; r: number };
+  /** Any touch here (not on another button) steers the D-pad, so the thumb can't miss it. */
+  dpadArea: Rect;
+  pad: ChordPad | null; // fighting style
   buttons: ButtonSpec[];
   menu: Rect;
   unit: number;
 };
 
+export type LayoutOptions = {
+  size: ControlSize;
+  leftHanded: boolean;
+  buttonStyle: ButtonStyle;
+  chordZone: ChordZone;
+  combos: boolean;
+  shortcuts: Glyph[][];
+};
+
 const SIZE_SCALE: Record<ControlSize, number> = { s: 0.86, m: 1, l: 1.14 };
+const SEAM: Record<ChordZone, number> = { narrow: 0.14, normal: 0.2, wide: 0.28 };
+const GLYPH_NAME: Record<Glyph, string> = { triangle: "Triangle", circle: "Circle", cross: "Cross", square: "Square" };
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
-export function computeTouchLayout(
-  width: number,
-  height: number,
-  insets: Insets,
-  opts: { size: ControlSize; leftHanded: boolean; combos: boolean },
-): TouchLayout {
+export function computeTouchLayout(width: number, height: number, insets: Insets, opts: LayoutOptions): TouchLayout {
   const scale = SIZE_SCALE[opts.size];
 
   // 1. The game fills the screen: the largest 4:3 picture that fits, centred.
@@ -93,41 +117,82 @@ export function computeTouchLayout(
   pill("select", "Select", [PS.select], menu.x + menuSize + gap, systemY, pillW, systemH, "system", { text: "SELECT" });
   pill("start", "Start", [PS.start], cxR - pillW / 2, systemY, pillW, systemH, "system", { text: "START" });
 
-  // 5. D-pad and the △○✕□ diamond, vertically centred between the top and bottom rows.
+  // 5. D-pad and action buttons, vertically centred between the top and bottom rows.
   const regionTop = shoulderY + shoulderH + gap * 1.5;
   const regionBottom = systemY - gap * 1.5;
-  const comboBlock = opts.combos ? gap + comboH : 0;
+  const shortcuts = opts.combos ? opts.shortcuts.slice(0, 2).filter((s) => s.length > 0) : [];
+  const comboBlock = shortcuts.length > 0 ? gap + comboH : 0;
   const clusterCy = (regionTop + regionBottom) / 2 - comboBlock / 2;
-  const dpadCx = opts.leftHanded ? cxR : cxL;
-  const faceCx = opts.leftHanded ? cxL : cxR;
+  const dpadOnRight = opts.leftHanded;
+  const dpadCx = dpadOnRight ? cxR : cxL;
+  const faceCx = dpadOnRight ? cxL : cxR;
 
-  const faceD = 1.06 * u;
-  const face = (id: string, label: string, glyph: Glyph, input: number, dx: number, dy: number) =>
-    buttons.push({
-      id,
-      label,
-      glyphs: [glyph],
-      inputs: [input],
-      rect: { x: faceCx + dx * u - faceD / 2, y: clusterCy + dy * u - faceD / 2, w: faceD, h: faceD },
-      shape: "circle",
-      variant: "face",
+  let chordPad: ChordPad | null = null;
+  if (opts.buttonStyle === "fighting") {
+    // 2×2 pad in fighting-game order: □ △ on top, ✕ ○ below.
+    const size = 2.9 * u;
+    const cellGap = 0.1 * u;
+    const cell = (size - cellGap) / 2;
+    const x0 = faceCx - size / 2;
+    const y0 = clusterCy - size / 2;
+    const make = (glyph: Glyph, row: "t" | "b", col: "l" | "r") => ({
+      id: `pad-${glyph}`,
+      glyph,
+      input: GLYPH_INPUT[glyph],
+      row,
+      col,
+      rect: { x: col === "l" ? x0 : x0 + cell + cellGap, y: row === "t" ? y0 : y0 + cell + cellGap, w: cell, h: cell },
     });
-  face("triangle", "Triangle", "triangle", PS.triangle, 0, -1);
-  face("circle", "Circle", "circle", PS.circle, 1, 0);
-  face("cross", "Cross", "cross", PS.cross, 0, 1);
-  face("square", "Square", "square", PS.square, -1, 0);
+    chordPad = {
+      cx: faceCx,
+      cy: clusterCy,
+      size,
+      seam: SEAM[opts.chordZone],
+      cells: [make("square", "t", "l"), make("triangle", "t", "r"), make("cross", "b", "l"), make("circle", "b", "r")],
+    };
+  } else {
+    // Classic ◇ diamond.
+    const faceD = 1.06 * u;
+    const face = (glyph: Glyph, dx: number, dy: number) =>
+      buttons.push({
+        id: glyph,
+        label: GLYPH_NAME[glyph],
+        glyphs: [glyph],
+        inputs: [GLYPH_INPUT[glyph]],
+        rect: { x: faceCx + dx * u - faceD / 2, y: clusterCy + dy * u - faceD / 2, w: faceD, h: faceD },
+        shape: "circle",
+        variant: "face",
+      });
+    face("triangle", 0, -1);
+    face("circle", 1, 0);
+    face("cross", 0, 1);
+    face("square", -1, 0);
+  }
 
-  // 6. Two-button shortcuts under the diamond (e.g. punch + kick together).
-  if (opts.combos) {
+  // 6. Shortcut buttons under the action buttons: each presses its buttons in the same frame.
+  if (shortcuts.length > 0) {
     const comboW = 1.36 * u;
     const comboY = clusterCy + 1.5 * u + gap;
-    pill("combo-sx", "Square and Cross together", [PS.square, PS.cross], faceCx - gap / 2 - comboW, comboY, comboW, comboH, "combo", {
-      glyphs: ["square", "cross"],
-    });
-    pill("combo-tc", "Triangle and Circle together", [PS.triangle, PS.circle], faceCx + gap / 2, comboY, comboW, comboH, "combo", {
-      glyphs: ["triangle", "circle"],
-    });
+    const xs = shortcuts.length === 1 ? [faceCx - comboW / 2] : [faceCx - gap / 2 - comboW, faceCx + gap / 2];
+    shortcuts.forEach((glyphs, i) =>
+      pill(
+        `shortcut-${i + 1}`,
+        glyphs.map((g) => GLYPH_NAME[g]).join(" and ") + " together",
+        glyphs.map((g) => GLYPH_INPUT[g]),
+        xs[i],
+        comboY,
+        comboW,
+        comboH,
+        "combo",
+        { glyphs },
+      ),
+    );
   }
+
+  // The whole D-pad column between the top and bottom rows (out to the screen edge) steers the D-pad.
+  const dpadArea: Rect = dpadOnRight
+    ? { x: rightCol.x, y: regionTop, w: width - rightCol.x, h: regionBottom - regionTop }
+    : { x: 0, y: regionTop, w: leftCol.x + leftCol.w, h: regionBottom - regionTop };
 
   return {
     game,
@@ -138,6 +203,8 @@ export function computeTouchLayout(
       { x: rightCol.x, y: 0, w: width - rightCol.x, h: height },
     ],
     dpad: { cx: dpadCx, cy: clusterCy, r: 1.5 * u },
+    dpadArea,
+    pad: chordPad,
     buttons,
     menu,
     unit: u,

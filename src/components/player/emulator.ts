@@ -21,6 +21,14 @@ export const PS = {
   r2: 13,
 } as const;
 
+/** Action-button symbol -> emulator input. */
+export const GLYPH_INPUT: Record<"triangle" | "circle" | "cross" | "square", number> = {
+  triangle: PS.triangle,
+  circle: PS.circle,
+  cross: PS.cross,
+  square: PS.square,
+};
+
 type GameManager = {
   simulateInput(player: number, index: number, value: number): void;
   quickSave(slot: string): boolean;
